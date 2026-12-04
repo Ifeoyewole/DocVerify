@@ -62,6 +62,8 @@ def main(argv=None):
     sub.add_parser("init", help="Generate local keys, token and database")
     bootstrap = sub.add_parser("bootstrap", help="Enable managed accounts and disable the legacy token")
     bootstrap.add_argument("username")
+    recovery = sub.add_parser("recover-superadmin", help="Reset a superadmin using local instance access")
+    recovery.add_argument("username")
     manage = sub.add_parser("manage", help="Call account and institution management operations")
     manage.add_argument("method", choices=("GET", "POST", "PATCH"))
     manage.add_argument("route")
@@ -116,6 +118,22 @@ def main(argv=None):
                 raise ValueError("Passwords do not match")
             bootstrap(home_path(), os.environ.get("DOCVERIFY_ISSUER", "Demo Institution"), a.username, password)
             print("Managed accounts enabled.")
+        elif a.command == "recover-superadmin":
+            import warnings
+            from getpass import GetPassWarning
+            from .identity import recover_superadmin
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", GetPassWarning)
+                try:
+                    password = getpass("New superadmin password: ")
+                    confirmation = getpass("Repeat password: ")
+                except GetPassWarning as exc:
+                    raise ValueError("Recovery requires a terminal with hidden password input") from exc
+            if password != confirmation:
+                raise ValueError("Passwords do not match")
+            recover_superadmin(home_path(), a.username, password)
+            print("Superadmin password reset. Previous sessions for this account were revoked.")
         elif a.command == "manage":
             if a.route not in {"/api/institutions", "/api/auth/password"} and not a.route.startswith("/api/institutions/"):
                 raise ValueError("Select an institution or password management route")

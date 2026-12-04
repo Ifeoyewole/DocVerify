@@ -155,6 +155,30 @@ def bootstrap(home, issuer, username, password):
         audit(conn, account_id, None, account_id, "bootstrapped")
 
 
+def recover_superadmin(home, username, password):
+    """Reset an existing enabled superadmin through local instance access."""
+    if not (Path(home) / "records.sqlite3").is_file():
+        raise ValueError("Managed instance database not found")
+    username = normalize(username)
+    encoded = password_hash(password)
+    with db(home) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("PRAGMA user_version").fetchone()[0] != 2:
+            raise ValueError("Recovery requires the current managed database schema")
+        row = conn.execute(
+            "SELECT id,password_hash FROM accounts WHERE username=? AND role='superadmin' AND enabled=1",
+            (username,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("No enabled superadmin matches that username")
+        audit_head(conn)
+        if verify_password(row["password_hash"], password):
+            raise ValueError("Choose a different password")
+        conn.execute("UPDATE accounts SET password_hash=? WHERE id=?", (encoded, row["id"]))
+        conn.execute("DELETE FROM sessions WHERE account_id=?", (row["id"],))
+        audit(conn, None, None, row["id"], "superadmin_recovered")
+
+
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
