@@ -22,7 +22,7 @@ Together, these technologies support distinct checks for byte equality, issuer a
 
 The implementation extended the existing Phase 2 prototype in increments. First, the unchanged test suite established a baseline. Next, a transactional SQLite migration added accounts, institutions, sessions, per-institution key metadata, and administrative audit events. Local scanner and reporting features were then added without creating an upload path.
 
-The evaluation used synthetic certificates and isolated temporary instances. The test cases checked legitimate issue, lookup, verification and revocation, old signatures after migration, tenant-bound administrative access, account suspension, credential expiry, key rotation, audit integrity, and recovery from backup. The benchmark was serial, repeated 50 times using a one-page synthetic certificate and the in-process FastAPI test client. Wall-clock timings included SQLite and request processing where applicable.
+The evaluation used synthetic certificates and isolated temporary instances. The test cases checked legitimate issue, lookup, verification and revocation, old signatures after migration, tenant-bound administrative access, account suspension, credential expiry, key rotation, audit integrity, and recovery from backup. The initial benchmark ran 50 serial iterations with a one-page synthetic certificate. Phase 7 repeated the experiment with 1- and 25-page synthetic documents and compared 1 and 8 concurrent registry workers in the FastAPI test client. Wall-clock timings included SQLite and request processing where applicable.
 
 ### Issuance and verification sequence
 
@@ -70,11 +70,23 @@ Observed timing on Linux x86-64 with Python 3.12.14. Each step is reported in mi
 | Public registration lookup | 2.88 | 3.57 |
 | Server-side digest comparison | 3.09 | 3.76 |
 
-Reproduce with `python scripts/benchmark.py --iterations 50` after installing the test extra. These measurements do not characterize remote round-trip time, concurrent throughput, user acceptance, physical QR scan performance, or performance on large PDFs. They represent a development environment and should not be interpreted as a service-level guarantee.
+### Phase 7 concurrency experiment
+
+Each configuration prepared 50 PDFs serially, then ran 50 register → lookup → verify sequences with a managed issuer account against a fresh SQLite registry. The concurrent batch made 150 API requests. PDF preparation and account provisioning were outside the registry throughput measurement. These are single runs on Linux x86-64 with Python 3.12.14.
+
+| Source pages | Registry workers | Local stamp/hash median (ms) | Register median / p95 (ms) | Lookup p95 (ms) | Verify p95 (ms) | Registry requests/s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 9.29 | 4.80 / 7.51 | 4.98 | 4.57 | 270.46 |
+| 25 | 1 | 19.81 | 5.37 / 9.66 | 4.74 | 6.75 | 243.07 |
+| 25 | 8 | 16.32 | 28.20 / 212.95 | 31.48 | 26.66 | 225.08 |
+
+For the 25-page workload, eight workers produced lower measured throughput and longer registration tail latency. Registration acquires a SQLite write lock, but this experiment does not isolate time spent in SQLite from the in-process request scheduler. Small text-only fixtures (892 and 11,202 bytes), a single process, and the absence of network and TLS overhead limit the applicability to production capacity.
+
+Reproduce with `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` after installing the test extra. Change `--workers` to 1 for the serial registry comparison. The script reports nearest-rank p95 and maximum latency as well as median latency and throughput.
 
 ## Chapter 5 · Conclusion and future work
 
-The prototype demonstrates local file processing, institution-scoped registry management, and detection of PDF byte changes with authenticated registry records. It also exposes registration and revocation status through a QR page with minimal public fields. The system still depends on secure issuer key provisioning, a live trusted registry, and protected backups. Hardware-backed signing, external audit checkpoints, hardware camera trials, Windows UI evaluation, load testing, and real institutional deployment are future evaluations.
+The prototype demonstrates local file processing, institution-scoped registry management, and detection of PDF byte changes with authenticated registry records. It also exposes registration and revocation status through a QR page with minimal public fields. The system still depends on secure issuer key provisioning, a live trusted registry, and protected backups. Hardware-backed signing, external audit checkpoints, hardware camera trials, interactive Windows usability evaluation, large image-heavy document testing, and real institutional deployment remain open.
 
 ### Defense demonstration
 

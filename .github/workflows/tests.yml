@@ -19,3 +19,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[test,scanner]"
       - run: python -m pytest -q
+      - name: Run live Tkinter smoke test
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        timeout-minutes: 3
+        run: python scripts/smoke_gui.py

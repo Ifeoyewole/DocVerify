@@ -32,7 +32,7 @@ The sections above describe the Phase 2 source export and its initial roadmap. T
 | 4 | Local QR image and camera capture support, origin-bound scanner, responsive registration status page, verification and reporting workflows | Physical camera and scan-quality testing |
 | 5 | Login throttling, secret-file restrictions, managed key rotation, HMAC audit chain, offline backup and restore, TLS server and proxy options | Hardware-backed signing, external checkpoint hosting, deployment-specific retention configuration |
 | 6 | Tenant-scoped aggregate registry and administrative audit views, CSV/PDF exports | Empirical usability evaluation |
-| 7 | Python-version/OS CI matrix, Linux integration and desktop smoke runs, validated loopback HTTPS, synthetic timing experiment | Public hosting, Windows desktop exercise, realistic workload performance |
+| 7 | Python-version/OS CI matrix with a Windows Tkinter smoke step, Linux desktop smoke, loopback HTTPS, synthetic concurrent registry benchmarks | Public hosting, interactive Windows usability, realistic network and file workloads |
 | 8 | Draft Chapters 1–5, primary standards sources, UML sequence and entity relationships, methodology, measured results, defense outline | Academic formatting, supervisor review, defense presentation |
 
 ### Verification
@@ -47,3 +47,7 @@ The sections above describe the Phase 2 source export and its initial roadmap. T
 ### Follow-up
 
 The new ZIP is the Phase 2 export. Development continued from the newer GitHub main branch. Added an offline superadmin recovery command with hidden password input, audit-chain verification, session revocation, and regression tests. GitHub Actions previously passed on Ubuntu and Windows with Python 3.10 and 3.12. Physical camera testing, hardware-backed key storage, external audit checkpoints, user studies, and authorized public HTTPS deployment remain open.
+
+### Phase 7 validation
+
+The benchmark covers 1- and 25-page synthetic PDFs, a managed issuer account, and 1 or 8 concurrent registry workers. It separates local PDF creation and hashing from registry throughput. Reproduction commands and measured latencies are in the [academic report](docs/academic-report.md). The local Linux suite passed 39 tests and the live Xvfb smoke passed. The CI workflow also runs the live Tkinter smoke on Windows with Python 3.12. Public deployment requires the owner’s target and authorization.
