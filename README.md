@@ -1,104 +1,68 @@
-# DocVerify — Phase 2
+# DocVerify
 
-**Academic project:** Development of a Privacy-Preserving Digital Document Verification System Using QR-Based Authentication and Cryptographic Hashing.
+**Academic project** · Development of a Privacy-Preserving Digital Document Verification System Using QR-Based Authentication and Cryptographic Hashing.
 
-A Python-first working prototype. The local client appends a verification page to a PDF, hashes the exact final bytes, and registers only a random reference, hash and minimal metadata. A FastAPI service signs the record with Ed25519 and stores it in SQLite. A phone browser can check registration status; the local Python client checks the full PDF and validates the signed record against a separately trusted public key.
+DocVerify appends a QR verification page to a PDF locally. It then hashes the exact saved PDF with SHA-256 and sends the random document reference, digest, and generic document type to a FastAPI registry. The registry signs records with Ed25519. The Tkinter or command-line client verifies the full PDF by comparing its locally computed digest and verifying the returned signature with an independently trusted public key.
 
-## Desktop application — new in Phase 2
+## Install and start
 
-Install and start the server using the commands below. If upgrading from Phase 1, preserve your existing instance folder (or set DOCVERIFY_HOME to its location), reinstall the package, and restart the server. Do not initialize again. In a second terminal with the same virtual environment, run:
-
-```bash
-python -m docverify.gui
-```
-
-Alternatively use `docverify-gui`. The desktop UI uses Python's standard Tkinter/ttk toolkit (no CustomTkinter dependency). On Windows use the official Python installer with Tcl/Tk enabled; on Linux install the distribution's Python Tk package if needed (e.g. `python3-tk` on Debian/Ubuntu). A graphical desktop session is required.
-
-1. Keep the default local server URL, or enter your trusted HTTPS endpoint. Select the trusted `instance/public.pem`.
-2. For administration, click **Load token file**, select `instance/admin.token`, then sign in. For public verification, choose **Public verifier** without a token.
-3. **Overview** lists issued, active and revoked counts. **Issue document** selects a PDF, a new destination filename, and a generic type. **Manage documents** lists signed records in pages of 100 and supports confirmed revocation. **Verify PDF** checks the complete file locally; **QR / reference lookup** checks registration only by manually entered reference. Scan QR codes with a phone browser once a reachable HTTPS service is configured.
-4. Sign out to clear the in-memory administrator session. The application does not save a token or original PDF to server storage.
-
-The graphical client is single-institution and uses the Phase 1 token; individual user accounts, roles, camera scanning, advanced audit analytics and production deployment remain future phases. The desktop app is intentionally not a web uploader. The dashboard counts registry rows, not verification activity. The QR lookup uses the configured trusted server and is not a full file or signature validation on the client. Signed record pagination checks signatures for each returned page; aggregate counts are not cryptographically signed.
-
-## 1. Installation (Python 3.10+)
-
-Extract this ZIP and open the project folder in VS Code. In its terminal:
+Python 3.10 or newer is required. In a virtual environment:
 
 ```bash
-python -m venv .venv
-```
-
-Windows PowerShell: `.\.venv\Scripts\Activate.ps1`
-
-Linux/macOS: `source .venv/bin/activate`
-
-```bash
-python -m pip install -e ".[test]"
+python -m pip install -e ".[test,scanner]"
 python -m pytest -q
 python -m docverify.cli init
+python -m docverify.cli bootstrap platform-admin
 python -m docverify.cli serve
 ```
 
-The server listens on `http://127.0.0.1:8000`. Visit `/docs` for the generated API reference. Leave it running. Open a second terminal in the same directory, activate the virtual environment again, and run:
+Initialize only for a new instance. Bootstrap prompts for a password twice, creates the first superadmin, and disables the global bearer token immediately. Start the Tkinter desktop client with `python -m docverify.gui`. Tk support and a graphical session are needed on Linux. The default endpoint is `http://127.0.0.1:8000`, and its OpenAPI reference is at `/docs`. The scanner extra is optional for application use.
+
+## Account and institution workflows
+
+On the desktop, enter the server URL, trusted key file or directory, username, and password. Use **Public verifier** for lookup and full-file verification without an account.
+
+- The **superadmin** registers pending institutions, approves or suspends them, assigns institution administrators, and runs reports. Platform administration cannot issue, list, or revoke institution records.
+- An **institution administrator** can manage issuer accounts, issue and revoke records, and view reports in their institution.
+- An **issuer** can issue and list records in their institution. Public lookup and full-file verification remain available without a session.
+- Account suspension and institution suspension invalidate affected sessions. Previously registered documents remain publicly verifiable and keep their explicit document status. Sign-out revokes the current account session. Changing a password invalidates all sessions for that account.
+
+Equivalent CLI operations prompt for credentials. Replace the placeholder IDs with the values returned by DocVerify.
 
 ```bash
+docverify manage POST /api/institutions --username platform-admin --name "Example College"
+docverify manage PATCH /api/institutions/INSTITUTION_ID --username platform-admin --status active
+docverify manage POST /api/institutions/INSTITUTION_ID/accounts --username platform-admin --user college-admin --role institution_admin
+docverify manage GET /api/institutions/INSTITUTION_ID/keys --username college-admin
 python scripts/create_sample.py sample.pdf
-python -m docverify.cli issue sample.pdf verified.pdf --type "Academic certificate"
-python -m docverify.cli verify verified.pdf
+docverify issue sample.pdf verified.pdf --username college-admin --public-key trusted-keys
+docverify verify verified.pdf --public-key trusted-keys
+docverify revoke DOCUMENT_ID --username college-admin
+docverify report registry registry.csv --username college-admin
+docverify report audit activity.pdf --username college-admin
+docverify scan --image qr.png
+docverify scan --camera 0
 ```
 
-The issue command prints a random document ID. Open the resulting PDF and visit its printed QR URL in a browser on the same computer. The page explicitly says file integrity has not been checked. To revoke the sample, use its actual ID:
+The client binds scanned URLs to its configured origin and DocVerify route. A scanned QR only checks registration and revocation status. Verify the original digital PDF to check its bytes. For a remote service, use `--base-url https://your-hostname` for all operations, including issuance, so the QR embeds a reachable URL. CLI verification exits with 0 for authentic, 2 for a mismatch or revoked record, and 1 for an execution error.
 
-```bash
-python -m docverify.cli revoke YOUR_DOCUMENT_ID
-python -m docverify.cli verify verified.pdf
-```
+## Upgrade from Phase 2
 
-The verifier returns exit code 0 for authentic, 2 for mismatch or revoked, and 1 for execution/verification errors. An unknown ID produces an HTTP 404 error rather than an authenticity claim. If PDF reference text has been removed, supply the actual QR ID with `verify --id YOUR_DOCUMENT_ID`.
+1. Stop the server and copy the entire existing instance directory to a restricted backup location. Keep the original `private.pem`, `public.pem`, and database together.
+2. Install the current package and use the original `DOCVERIFY_HOME`. Run `docverify bootstrap platform-admin` once. The transactional SQLite migration appends tenant and key fields. Existing signed payloads remain intact and map to the legacy institution `00000000000000000000000000000000`. Set `DOCVERIFY_ISSUER` to the original configured issuer before the first migration.
+3. Assign an institution administrator to the legacy institution to continue managing legacy records. Its existing signing key and pinned `public.pem` continue to work. Approving a new institution creates a distinct key.
+4. If the upgrade fails, stop the server and use the untouched backup with the matching application version. Restoring an older snapshot loses changes made after the snapshot, including revocations. Review the audit checkpoint and reconcile issuance and revocation before reopening.
 
-For a phone on a different device, the default loopback QR address will not work. A shared deployment must use a real HTTPS hostname, and issuance must use `--base-url https://your-hostname`. Remote client operations must use that same URL. Do not expose this development server directly to the internet.
+The pre-bootstrap token-only CLI and desktop workflows remain available on a loopback development instance. Managed instances use individual accounts. For backup, restore, trust provisioning, and HTTPS configuration, see [operations.md](docs/operations.md). See [academic-report.md](docs/academic-report.md) for the methodology, sources, diagrams, and measured results.
 
-## 2. Configuration and security boundaries
+## Trusted keys and document privacy
 
-- `DOCVERIFY_HOME`: instance directory (default `./instance`). Use the same setting for commands and server; initialize only once.
-- `DOCVERIFY_ISSUER`: institution name configured before server startup (default Demo Institution). The prototype has a single trusted issuing authority.
-- `instance/private.pem`: server signing key; never distribute or commit. Stored unencrypted on disk with restrictive file permissions where supported. Production requires a hardened key store, access controls and rotation.
-- `instance/public.pem`: public verification key. Distribute through a trusted channel; remote clients use `--public-key PATH`. Do not trust a key obtained solely from a potentially fraudulent QR URL.
-- `instance/admin.token`: secret bearer credential used for issue and revoke. Keep confidential. Remote authorized issuers use `--token-file PATH`. This is a development credential, not a replacement for accounts/RBAC/MFA.
-- `instance/records.sqlite3`: stores document IDs, SHA-256 hashes, issuer, generic document type, timestamps, status, signatures and issuance/revocation events. Do not supply personal names in document type. No PDF uploads or server-side document file storage.
-- The public QR lookup does not expose the registered digest or claim file authenticity. Full verification sends only ID and locally calculated digest; matching responses include signed record metadata. Hashes are not encryption or anonymity, and anyone with the document/ID may attempt verification. Network access logs can contain IDs/IPs; production needs a retention policy.
-- Signed records detect ordinary unauthorized database edits but do not detect rollback to an older valid signed record, record deletion or signing-key compromise. Live status relies on the trusted server; revocation is not an offline proof. A production system needs protected audit logs, key rotation, rate limits, backups, TLS, and proper identity governance.
-- The generated QR is on an appended verification page, not stamped on top of existing content. Only unlocked, nonempty PDFs are supported; modifying an already digitally signed PDF may invalidate prior signatures. Existing external signatures are not validated. Photographs, printouts, resaved files and metadata changes do not preserve the original byte hash.
-- If issuance fails after the output was created, do not distribute that PDF until registration is confirmed. The command preserves the output to allow recovery from uncertain network outcomes.
+Retrieve an institution’s public PEMs through an authenticated administrative channel. Independently verify each key fingerprint with the issuer before installing it. Save approved keys as `KEY_ID.pem` inside a local trusted directory. Add the previously trusted legacy key as `public.pem` when needed. The client also accepts a single trusted PEM for a single signing key. A QR URL, response-supplied key material, or matching document hash cannot establish issuer trust.
 
-## 3. Project structure
+An unlocked, nonempty PDF is required. The client appends a new page, which may invalidate existing external document signatures. Any byte change, including resaving or printing and scanning, invalidates the original byte-level check. If issuance leaves an output file but reports uncertain registration, verify its registered reference before distributing it.
 
-```
-docverify/
-  core.py       # Random identifiers, SHA-256, Ed25519 and canonical records
-  storage.py    # Local initialization, SQLite schema, transactions
-  pdf.py        # QR generation, appended PDF page, reference extraction
-  api.py        # FastAPI issuance, lookup, verification and revocation
-  cli.py        # Local document processing and API client
-  client.py     # Shared issuance and desktop operations
-  gui.py        # Python Tkinter desktop interface
-scripts/
-  create_sample.py
- tests/
-  test_docverify.py
-  test_desktop_client.py
-```
+The API accepts a digest and reference for full verification. It stores registry metadata, signatures, operational account identifiers, password hashes, and audit events. Keep document types generic and leave document-holder names and identifiers out of the registry. Reports contain UTC date, count, and a status or event category. DocVerify does not collect public scan or verification analytics. The QR page leaves the digest and signature out of the public lookup and explicitly describes its verification limit.
 
-## 4. Next phases
+## Validation
 
-1. Python desktop GUI for issuance, local verification and management — completed. A separate browser dashboard may be added later.
-2. Individual accounts, roles, institution onboarding and per-issuer keys, credential lifecycle, improved logs and access limits.
-3. QR camera/image scanner, responsive public lookup, document management dashboard and reports.
-4. Deployment, threat-model-based testing, performance experiments, methodology and academic documentation.
-
-The prototype uses a Python-generated minimal HTML status page and FastAPI's built-in docs; no separately authored JavaScript application is required. All cryptographic, document, database and client logic is Python. This is a local academic prototype, not a production security certification.
-
-## Phase 2 validation
-
-Run `python -m pytest -q` (18 tests). For the live desktop smoke test, run `python scripts/smoke_gui.py` after installation in a graphical session, or `xvfb-run -a python scripts/smoke_gui.py` on Linux. The script uses a temporary database and a disposable loopback backend and does not modify existing records.
+Run `python -m pytest -q` with the scanner extra to include the QR image test. Run `python scripts/smoke_gui.py` in a graphical session or use `xvfb-run -a python scripts/smoke_gui.py` on Linux. The live smoke creates a disposable instance and exercises both legacy and managed workflows. Run `python scripts/benchmark.py --iterations 50` to reproduce the synthetic serial benchmark.
