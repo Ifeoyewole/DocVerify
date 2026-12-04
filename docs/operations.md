@@ -5,7 +5,13 @@
 - `DOCVERIFY_HOME` defaults to `./instance`. Restrict the operating-system account and instance directory. On POSIX, DocVerify creates secret files with mode 0600 and its own instance and key directories with mode 0700. On Windows, configure equivalent directory ACLs.
 - The legacy key and the historical per-institution Ed25519 private keys stay in the instance directory. Place that directory on encrypted storage under a dedicated service account. The current implementation keeps historical private keys because it re-signs revocations with the original record key. A hardware-backed key store and a recovery protocol for signing-key compromise remain open.
 - Rotate a nonlegacy tenant key with `docverify manage POST /api/institutions/INSTITUTION_ID/keys --username platform-admin`. Distribute its independently verified PEM before issuing with it. Keep earlier trusted PEMs to verify historical records. If a key is suspected compromised, remove that PEM from verifier trust and review affected records before resuming issuance.
-- Accounts use Argon2id password hashes and random eight-hour bearer sessions. SQLite stores session SHA-256 digests. Admins should provision credentials out of band and have users change initial passwords. Store the superadmin recovery credential in a controlled password vault. Automated password recovery and MFA remain future work.
+- Accounts use Argon2id password hashes and random eight-hour bearer sessions. SQLite stores session SHA-256 digests. Admins should provision credentials out of band and have users change initial passwords. Store the superadmin recovery credential in a controlled password vault. A trusted operator can recover an existing superadmin from the local server terminal. MFA remains future work.
+
+## Superadmin recovery
+
+If the platform administrator is locked out, stop the server and use the operating-system account that owns the instance. Verify `DOCVERIFY_HOME`, run `docverify maintain` to compare your audit checkpoint, and take a restricted backup before recovery. Run `docverify recover-superadmin USERNAME` from a terminal that supports hidden password input. Enter the replacement password twice.
+
+Recovery requires the current database and its intact audit key and chain. It updates an existing enabled superadmin, revokes that account’s sessions, and appends a HMAC-authenticated recovery event with the account’s opaque ID. The event has no application actor because the operation runs under the local OS identity. Record the operator identity separately in the deployment’s administrative log. Keep the replacement password in the approved vault, verify that you can sign in after restart, and record the new checkpoint. The command leaves institution accounts, signing keys, documents, and the legacy-token setting intact.
 
 ## HTTPS and access limits
 

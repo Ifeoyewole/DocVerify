@@ -218,3 +218,65 @@ def test_missing_audit_key_fails_closed(registry):
     with pytest.raises(FileNotFoundError):
         create_app(home)
     assert not (home / "audit.key").exists()
+
+
+def test_cli_recovers_superadmin_and_preserves_other_accounts(registry, monkeypatch, capsys):
+    from docverify import cli
+    from docverify.identity import audit_head
+
+    home, api = registry
+    root = setup(registry)
+    tenant(api, root, "Recovery College", "recovery-admin")
+    institution_admin = headers(login(api, "recovery-admin"))
+    monkeypatch.setenv("DOCVERIFY_HOME", str(home))
+    replacement = PASSWORD + "-recovered"
+    prompts = iter([replacement, replacement])
+    monkeypatch.setattr(cli, "getpass", lambda prompt: next(prompts))
+    assert cli.main(["recover-superadmin", "ROOT-USER"]) == 0
+    assert replacement not in capsys.readouterr().out
+    assert api.get("/api/admin/session", headers=root).status_code == 401
+    assert api.get("/api/admin/session", headers=institution_admin).status_code == 200
+    assert login(api, "root-user", PASSWORD).status_code == 401
+    assert login(api, "root-user", replacement).status_code == 200
+    legacy = {"Authorization": "Bearer " + (home / "admin.token").read_text()}
+    assert api.get("/api/admin/session", headers=legacy).status_code == 401
+    with db(home) as conn:
+        event = conn.execute("SELECT actor_id,target_id FROM admin_audit WHERE event='superadmin_recovered'").fetchone()
+        assert event["actor_id"] is None
+        assert event["target_id"] == conn.execute("SELECT id FROM accounts WHERE username='root-user'").fetchone()[0]
+        assert audit_head(conn)["events"] > 0
+
+
+def test_recovery_rejects_wrong_role_and_tampered_audit(registry):
+    from docverify.identity import recover_superadmin
+
+    home, api = registry
+    root = setup(registry)
+    tenant(api, root, "Recovery College", "recovery-admin")
+    with pytest.raises(ValueError, match="No enabled superadmin"):
+        recover_superadmin(home, "recovery-admin", PASSWORD + "-replacement")
+    with pytest.raises(ValueError, match="different password"):
+        recover_superadmin(home, "root-user", PASSWORD)
+    with db(home) as conn:
+        conn.execute("UPDATE admin_audit SET event='changed' WHERE id=1")
+    with pytest.raises(ValueError, match="Invalid audit chain"):
+        recover_superadmin(home, "root-user", PASSWORD + "-replacement")
+    assert api.get("/api/admin/session", headers=root).status_code == 200
+
+
+def test_recovery_without_terminal_keeps_password_hidden(registry, monkeypatch, capsys):
+    from getpass import GetPassWarning
+    from docverify import cli
+
+    _, api = registry
+    root = setup(registry)
+
+    def unsafe_prompt(prompt):
+        import warnings
+        warnings.warn("terminal echo", GetPassWarning)
+        pytest.fail("Recovery reached the password prompt without hidden input")
+
+    monkeypatch.setattr(cli, "getpass", unsafe_prompt)
+    assert cli.main(["recover-superadmin", "root-user"]) == 1
+    assert "hidden password input" in capsys.readouterr().err
+    assert api.get("/api/admin/session", headers=root).status_code == 200

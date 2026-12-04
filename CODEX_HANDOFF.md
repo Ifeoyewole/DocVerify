@@ -28,7 +28,7 @@ The sections above describe the Phase 2 source export and its initial roadmap. T
 
 | Phase | Delivered | Remaining validation or operation |
 | --- | --- | --- |
-| 3 | Transactional migration, scoped accounts and institutions, Argon2id, revocable sessions, per-institution Ed25519 keys, desktop and CLI administration | Recovery workflow beyond a vault-held superadmin credential |
+| 3 | Transactional migration, scoped accounts and institutions, Argon2id, revocable sessions, per-institution Ed25519 keys, desktop and CLI administration | Offline, audited superadmin recovery implemented. MFA remains open. |
 | 4 | Local QR image and camera capture support, origin-bound scanner, responsive registration status page, verification and reporting workflows | Physical camera and scan-quality testing |
 | 5 | Login throttling, secret-file restrictions, managed key rotation, HMAC audit chain, offline backup and restore, TLS server and proxy options | Hardware-backed signing, external checkpoint hosting, deployment-specific retention configuration |
 | 6 | Tenant-scoped aggregate registry and administrative audit views, CSV/PDF exports | Empirical usability evaluation |
@@ -43,3 +43,7 @@ The sections above describe the Phase 2 source export and its initial roadmap. T
 - A disposable loopback Uvicorn HTTPS server returned HTTP 200 with certificate verification enabled. No external deployment was performed.
 - Fifty serial synthetic iterations are documented in the [academic report](docs/academic-report.md). Hardware camera and Windows UI behavior were not exercised.
 - This checkout was imported from the supplied ZIP, which lacked the earlier Git history and bundle. Its local baseline commit preserves the export as received.
+
+### Follow-up
+
+The new ZIP is the Phase 2 export. Development continued from the newer GitHub main branch. Added an offline superadmin recovery command with hidden password input, audit-chain verification, session revocation, and regression tests. GitHub Actions previously passed on Ubuntu and Windows with Python 3.10 and 3.12. Physical camera testing, hardware-backed key storage, external audit checkpoints, user studies, and authorized public HTTPS deployment remain open.
