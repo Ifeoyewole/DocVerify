@@ -4,7 +4,27 @@
 
 DocVerify appends a QR verification page to a PDF locally. It then hashes the exact saved PDF with SHA-256 and sends the random document reference, digest, and generic document type to a FastAPI registry. The registry signs records with Ed25519. The Tkinter or command-line client verifies the full PDF by comparing its locally computed digest and verifying the returned signature with an independently trusted public key.
 
-## Install and start
+## Recommended: browser workspace
+
+Install Python 3.10+ and dependencies once:
+
+```bash
+python -m pip install -e ".[test,scanner]"
+```
+
+Then start the complete application with **one command**:
+
+```bash
+python run.py
+```
+
+The launcher creates a new instance when needed, prompts for a platform administrator on first use, starts the registry and browser workspace on `http://127.0.0.1:8000`, and opens the browser. Use `--no-browser`, `--port 8080`, `--home PATH`, or `--issuer NAME` as needed. Keep the terminal open and use Ctrl+C to stop. No EXE, Node build, separate frontend server or external service is required. Sign in as the platform administrator, approve an institution or use the existing legacy institution, and create an institution administrator to issue documents. Public verification requires no login.
+
+The workspace is **loopback-only**: the browser passes file bytes to a Python process on the same computer, where they are staged temporarily and removed when processing ends. The JSON registry receives only digests and metadata. This is not a public hosted file-processing application. The separate registry can be deployed with HTTPS as described in operations.md; never expose the local workspace routes through a proxy. A loopback QR URL is not accessible from another device. For a future remote workflow, independently provision trusted issuer keys and use a local client with the public registry URL, or implement browser-local processing. Existing Tkinter and CLI clients remain available but are not required to start the browser version.
+
+The local browser trusts the protected same-machine instance keys, not keys from an arbitrary HTTP response. Login tokens are kept in browser memory only; reload requires sign-in again. An unconfirmed registration produces no authenticated download and must be reconciled by reference before retrying. A local operating-system compromise or an operator with access to the instance remains outside the privacy boundary.
+
+## Original desktop and CLI setup
 
 Python 3.10 or newer is required. In a virtual environment:
 
