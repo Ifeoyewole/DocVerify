@@ -18,6 +18,7 @@ def backup(home, destination):
     with TemporaryDirectory() as work:
         snapshot_path = Path(work) / "snapshot.sqlite3"
         with db(home) as conn, closing(sqlite3.connect(snapshot_path)) as snapshot:
+            audit_head(conn)
             conn.backup(snapshot)
             if snapshot.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("Database integrity check failed")
@@ -33,6 +34,7 @@ def backup(home, destination):
         private_write(target, content)
     private_write(destination / "records.sqlite3", database)
     with db(destination) as conn:
+        audit_head(conn)
         conn.execute("DELETE FROM sessions")
         conn.execute("DELETE FROM login_limits")
 

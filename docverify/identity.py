@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -124,7 +124,7 @@ def password_hash(password):
 def verify_password(encoded, password):
     try:
         return PASSWORDS.verify(encoded, password)
-    except VerifyMismatchError:
+    except (InvalidHashError, VerificationError):
         return False
 
 
