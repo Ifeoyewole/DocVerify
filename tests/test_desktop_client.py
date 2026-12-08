@@ -68,3 +68,66 @@ def test_wrong_public_key_cannot_confirm_issue(desktop,tmp_path):
     with pytest.raises(ValueError,match='DO NOT distribute'): wrong.issue(src,out,'Certificate')
     assert out.exists()
     with pytest.raises(ValueError,match='signature'): wrong.documents()
+
+
+def test_inline_issuance_and_local_preview(desktop):
+    from docverify.pdf import extract_id, preview_pdf
+    _, _, c, src, out, calls = desktop
+    record = c.issue(src, out, 'Certificate', 'bottom-right')
+    with fitz.open(out) as pdf:
+        assert pdf.page_count == 1
+        assert 'Private sample' in pdf[0].get_text()
+        assert len(pdf[0].get_images()) == 1
+    assert extract_id(out) == record['document_id']
+    assert c.verify(out)['result'] == 'authentic'
+    before = len(calls)
+    assert preview_pdf(out).startswith(b'\x89PNG\r\n\x1a\n')
+    assert len(calls) == before
+    for _, _, body in calls:
+        if body:
+            assert set(body) <= {'document_id', 'sha256', 'document_type'}
+
+
+def test_inline_refuses_overlap_without_registering(desktop):
+    _, _, c, src, out, calls = desktop
+    with pytest.raises(ValueError, match='overlaps'):
+        c.issue(src, out, 'Certificate', 'top-left')
+    assert not out.exists()
+    assert not calls
+
+
+def test_batch_preserves_independent_outcomes(desktop, tmp_path):
+    _, _, c, src, _, _ = desktop
+    malformed = tmp_path / 'broken.pdf'
+    malformed.write_bytes(b'not a PDF')
+    dest = tmp_path / 'batch'
+    dest.mkdir()
+    results = c.issue_batch([src, malformed], dest, 'Certificate')
+    assert [r['result'] for r in results] == ['issued', 'failed']
+    assert c.verify(results[0]['output'])['result'] == 'authentic'
+    assert not (dest / 'broken-verified.pdf').exists()
+    assert c.documents()['total'] == 1
+
+
+def test_batch_duplicate_names_preflight(desktop, tmp_path):
+    _, _, c, src, _, calls = desktop
+    dest = tmp_path / 'batch'
+    dest.mkdir()
+    with pytest.raises(ValueError, match='Duplicate'):
+        c.issue_batch([src, src], dest, 'Certificate')
+    assert not list(dest.iterdir())
+    assert not calls
+
+
+def test_batch_uncertain_registration_is_reported(desktop, tmp_path):
+    _, _, c, src, _, _ = desktop
+    other = tmp_path / 'other'
+    initialize(other)
+    wrong = DesktopClient(c.base, other / 'public.pem', c.token)
+    dest = tmp_path / 'batch'
+    dest.mkdir()
+    row = wrong.issue_batch([src], dest, 'Certificate')[0]
+    assert row['result'] == 'registration_uncertain'
+    assert 'DO NOT distribute' in row['error']
+    assert (dest / 'original-verified.pdf').exists()
+    assert c.lookup(row['document_id'])['status'] == 'active'

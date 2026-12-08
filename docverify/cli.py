@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 from .core import sha256_file, trusted_signature
 from .storage import home_path, initialize
-from .pdf import extract_id, verification_url
+from .pdf import extract_id, verification_url, preview_pdf, PLACEMENTS, open_pdf
 
 
 def request(base, method, route, body=None, token=None):
@@ -21,6 +21,9 @@ def request(base, method, route, body=None, token=None):
 
 
 def check_file(path, base, public_key, doc_id=None):
+    if doc_id:
+        with open_pdf(path):
+            pass
     doc_id = doc_id or extract_id(path)
     digest = sha256_file(path)
     from .core import ID_RE
@@ -94,6 +97,18 @@ def main(argv=None):
     issue.add_argument("--type", default="Academic certificate")
     issue.add_argument("--token-file", type=Path, default=home_path()/"admin.token")
     issue.add_argument("--public-key", type=Path, default=home_path()/"public.pem")
+    issue.add_argument("--placement", choices=PLACEMENTS, default="append")
+    batch = sub.add_parser("issue-batch", help="Issue 1–100 PDFs locally")
+    batch.add_argument("sources", type=Path, nargs="+")
+    batch.add_argument("--output-dir", required=True, type=Path)
+    batch.add_argument("--type", default="Academic certificate")
+    batch.add_argument("--placement", choices=PLACEMENTS, default="append")
+    batch.add_argument("--token-file", type=Path, default=home_path()/"admin.token")
+    batch.add_argument("--public-key", type=Path, default=home_path()/"public.pem")
+    preview = sub.add_parser("preview", help="Render a local PDF page to a new PNG")
+    preview.add_argument("file", type=Path)
+    preview.add_argument("output", type=Path)
+    preview.add_argument("--page", type=int, default=1)
     verify = sub.add_parser("verify")
     verify.add_argument("file", type=Path)
     verify.add_argument("--id", help="Reference from QR page, if PDF text was modified")
@@ -101,9 +116,9 @@ def main(argv=None):
     revoke = sub.add_parser("revoke")
     revoke.add_argument("id")
     revoke.add_argument("--token-file", type=Path, default=home_path()/"admin.token")
-    for parser in (issue, verify, revoke, manage, scan, report):
+    for parser in (issue, batch, verify, revoke, manage, scan, report):
         parser.add_argument("--base-url", default="http://127.0.0.1:8000")
-    for parser in (issue, revoke, manage, report):
+    for parser in (issue, batch, revoke, manage, report):
         parser.add_argument("--username", help="Sign in interactively and revoke the session on exit")
     manage.add_argument("--token-file", type=Path)
     a = p.parse_args(argv)
@@ -186,8 +201,19 @@ def main(argv=None):
                         ssl_certfile=a.tls_cert, ssl_keyfile=a.tls_key)
         elif a.command == "issue":
             from .client import issue_file
-            r = with_session(a, lambda token: issue_file(a.source, a.output, a.base_url, a.public_key, token, a.type))
+            r = with_session(a, lambda token: issue_file(a.source, a.output, a.base_url, a.public_key, token, a.type, a.placement))
             print(json.dumps({"result":"issued","document_id":r["document_id"],"output":str(a.output)},indent=2))
+        elif a.command == "issue-batch":
+            from .client import issue_batch
+            rows = with_session(a, lambda token: issue_batch(a.sources, a.output_dir, a.base_url, a.public_key, token, a.type, a.placement))
+            print(json.dumps(rows, indent=2))
+            return 0 if all(row["result"] == "issued" for row in rows) else 2
+        elif a.command == "preview":
+            if a.output.suffix.lower() != ".png":
+                raise ValueError("Preview output must have a .png extension")
+            png = preview_pdf(a.file, a.page)
+            with a.output.open("xb") as out:
+                out.write(png)
         elif a.command == "verify":
             r = check_file(a.file,a.base_url,a.public_key,a.id)
             print(json.dumps(r,indent=2))
