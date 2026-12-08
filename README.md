@@ -66,3 +66,27 @@ The API accepts a digest and reference for full verification. It stores registry
 ## Validation
 
 Run `python -m pytest -q` with the scanner extra to include the QR image test. Run `python scripts/smoke_gui.py` in a graphical session or use `xvfb-run -a python scripts/smoke_gui.py` on Linux. The live smoke creates a disposable instance and exercises both legacy and managed workflows. Run `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` to reproduce the concurrent synthetic registry experiment. Use `--workers 1` for serial registry requests. The benchmark creates a temporary managed instance and prepares PDFs locally before measuring registry throughput.
+
+
+## Local document processing options
+
+Default issuance appends a verification page without covering the original. For an
+unrotated final page with sufficient blank space, use `--placement bottom-right`
+(or top-left, top-right, bottom-left). Inline placement rejects intersecting text,
+graphics, images, annotations and form fields; a full-page background may therefore
+require the default append mode. Inspect the resulting document before distributing it.
+
+```bash
+docverify preview sample.pdf preview.png --page 1
+docverify issue sample.pdf verified.pdf --placement bottom-right --username college-admin --public-key trusted-keys
+docverify issue-batch first.pdf second.pdf --output-dir issued --username college-admin --public-key trusted-keys
+```
+
+The output directory must exist. Batches accept up to 100 files, reject duplicate
+output names, never overwrite existing files, and return independent per-document
+outcomes. Do not distribute a file with a registration_uncertain result; check its
+reference before retrying. PDFs are processed locally with a 100 MiB / 1000-page
+limit, including the final issued PDF. Preview PNGs are saved only locally, may
+contain confidential content, and should be protected or removed when no longer
+needed. Password-protected PDFs remain unsupported. The server API and its
+privacy boundary are unchanged.

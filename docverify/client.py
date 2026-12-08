@@ -1,13 +1,19 @@
 """Shared local issuance and desktop client operations. No PDF bytes leave this client."""
 import tempfile
-import shutil
 from pathlib import Path
 from . import cli
 from .core import ID_RE, new_id, sha256_file, load_public, trusted_signature
-from .pdf import stamp_pdf, verification_url
+from .pdf import stamp_pdf, verification_url, copy_new, PLACEMENTS
 
 
-def issue_file(source, output, base, public_key, token, document_type):
+class RegistrationUncertain(ValueError):
+    def __init__(self, output, document_id, cause):
+        self.output = output
+        self.document_id = document_id
+        super().__init__(f"Registration not confirmed; DO NOT distribute {output}. Reference {document_id}. Verify its status before retrying. {cause}")
+
+
+def issue_file(source, output, base, public_key, token, document_type, placement="append"):
     source, output = Path(source), Path(output)
     if not token:
         raise ValueError('Administrator credential required')
@@ -21,17 +27,45 @@ def issue_file(source, output, base, public_key, token, document_type):
     doc_id = new_id()
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / 'issued.pdf'
-        stamp_pdf(source, staged, base, doc_id)
+        stamp_pdf(source, staged, base, doc_id, placement=placement)
         digest = sha256_file(staged)
-        with output.open('xb') as f, staged.open('rb') as src:
-            shutil.copyfileobj(src, f)
+        copy_new(staged, output)
         try:
             r = cli.request(base, 'POST', '/api/documents', {'document_id':doc_id,'sha256':digest,'document_type':document_type}, token)
             if not trusted_signature(r, public_key) or r.get('document_id') != doc_id or r.get('sha256') != digest or r.get('status') != 'active' or r.get('document_type') != document_type:
                 raise ValueError('Registration signature validation failed')
         except Exception as exc:
-            raise ValueError(f'Registration not confirmed; DO NOT distribute {output}. Reference {doc_id}. Verify its status before retrying. {exc}') from exc
+            raise RegistrationUncertain(output, doc_id, exc) from exc
     return r
+
+
+def issue_batch(sources, output_dir, base, public_key, token, document_type, placement="append"):
+    """Issue sequentially with isolated outcomes; never retry uncertain registrations."""
+    sources = [Path(path) for path in sources]
+    output_dir = Path(output_dir)
+    if not 1 <= len(sources) <= 100:
+        raise ValueError("Select 1–100 PDF files for a batch")
+    if not output_dir.is_dir():
+        raise ValueError("Select an existing output directory")
+    if not token:
+        raise ValueError("Administrator credential required")
+    if placement not in PLACEMENTS:
+        raise ValueError("Invalid QR placement")
+    outputs = [output_dir / (source.stem + "-verified.pdf") for source in sources]
+    if len({p.name.casefold() for p in outputs}) != len(outputs):
+        raise ValueError("Duplicate output names in batch; rename the source files")
+    rows = []
+    for source, output in zip(sources, outputs):
+        row = {"source": str(source), "output": str(output)}
+        try:
+            record = issue_file(source, output, base, public_key, token, document_type, placement)
+            row.update(result="issued", document_id=record["document_id"])
+        except RegistrationUncertain as exc:
+            row.update(result="registration_uncertain", document_id=exc.document_id, error=str(exc))
+        except (OSError, ValueError, RuntimeError) as exc:
+            row.update(result="failed", error=str(exc))
+        rows.append(row)
+    return rows
 
 
 class DesktopClient:
@@ -75,9 +109,13 @@ class DesktopClient:
         if not self.token:
             raise ValueError('Administrator login required')
 
-    def issue(self, source, output, document_type):
+    def issue(self, source, output, document_type, placement="append"):
         self.require_admin()
-        return issue_file(source, output, self.base, self.public_key, self.token, document_type)
+        return issue_file(source, output, self.base, self.public_key, self.token, document_type, placement)
+
+    def issue_batch(self, sources, output_dir, document_type, placement="append"):
+        self.require_admin()
+        return issue_batch(sources, output_dir, self.base, self.public_key, self.token, document_type, placement)
 
     def verify(self, source, doc_id=None):
         return cli.check_file(source, self.base, self.public_key, doc_id or None)
