@@ -90,3 +90,17 @@ limit, including the final issued PDF. Preview PNGs are saved only locally, may
 contain confidential content, and should be protected or removed when no longer
 needed. Password-protected PDFs remain unsupported. The server API and its
 privacy boundary are unchanged.
+
+
+### Desktop document workflow
+
+Sign in once with your institution account or choose Public verifier. The
+desktop remembers the service URL and trust-key location only for the current
+application session; passwords and tokens are not persisted. Use **Issue
+document** to choose a source PDF, save a new authenticated file, select a QR
+placement, or preview the original. **Batch issuance** supports multiple file
+selection, an output folder and per-file results, including unconfirmed
+registration warnings. **Verify PDF** provides a local page preview with
+previous/next controls and distinct authentic, revoked, mismatch and error
+states. Previews are held in memory only and are not proof of authenticity.
+The application shows an activity indicator while an operation runs.

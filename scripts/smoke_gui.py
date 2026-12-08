@@ -67,8 +67,20 @@ def run():
             if os.environ.get('DOCVERIFY_SCREENSHOT'):
                 from PIL import ImageGrab
                 app.update();x,y=app.winfo_rootx(),app.winfo_rooty();ImageGrab.grab(bbox=(x,y,x+app.winfo_width(),y+app.winfo_height())).save(os.environ['DOCVERIFY_SCREENSHOT'])
-            button(app,'Verify PDF').invoke();app.update();set_entry(entries(app)[0],out);button(app,'Verify file integrity').invoke();wait(app)
+            button(app,'Verify PDF').invoke();app.update();set_entry(entries(app)[0],out)
+            button(app,'Preview PDF').invoke();wait(app)
+            assert any(isinstance(w,tk.Canvas) and getattr(w,'image',None) for w in walk(app))
+            button(app,'Next page').invoke();wait(app)
+            assert any(isinstance(w,tk.Label) and 'Page 2 of 2' in w.cget('text') for w in walk(app))
+            button(app,'Close preview').invoke();app.update()
+            button(app,'Verify file integrity').invoke();wait(app)
             assert any(isinstance(w,tk.Label) and 'AUTHENTIC —' in w.cget('text') for w in walk(app))
+            tampered=Path(tmp)/'tampered.pdf'
+            with fitz.open(out) as pdf:
+                pdf[0].insert_text((40,100),'Changed content');pdf.save(tampered)
+            set_entry(entries(app)[0],tampered)
+            button(app,'Verify file integrity').invoke();wait(app)
+            assert any(isinstance(w,tk.Label) and 'HASH MISMATCH —' in w.cget('text') for w in walk(app))
             button(app,'Manage documents').invoke();wait(app)
             from tkinter import ttk
             tree=next(w for w in walk(app) if isinstance(w,ttk.Treeview));tree.selection_set(tree.get_children()[0]);button(app,'Revoke selected').invoke();wait(app)
@@ -104,8 +116,24 @@ def run():
             assert app.role == 'institution_admin'
             button(app,'Manage documents').invoke();wait(app)
             assert any(isinstance(w, ttk.Treeview) and w.get_children() for w in walk(app))
+            batch_dir=Path(tmp)/'batch';batch_dir.mkdir()
+            broken=Path(tmp)/'broken.pdf';broken.write_bytes(b'not a PDF')
+            gui.filedialog.askopenfilenames=lambda **kwargs:(str(src),str(broken))
+            gui.filedialog.askdirectory=lambda **kwargs:str(batch_dir)
+            button(app,'Batch issuance').invoke();app.update()
+            button(app,'Select PDFs').invoke();button(app,'Output folder').invoke()
+            placement=next(w for w in walk(app) if isinstance(w,ttk.Combobox) and 'bottom-right' in w.cget('values'))
+            placement.set('bottom-right')
+            button(app,'Issue batch').invoke();wait(app)
+            results=next(w for w in walk(app) if isinstance(w,ttk.Treeview))
+            assert [results.item(i)['values'][1] for i in results.get_children()]==['Issued','Failed']
+            issued=batch_dir/'sample-verified.pdf'
+            with fitz.open(issued) as pdf:
+                assert pdf.page_count==1
+            assert app.client.verify(issued)['result']=='authentic'
+            assert not list(home.rglob('*.pdf'))
             button(app,'Sign out').invoke();wait(app)
-            print('Live GUI smoke passed: legacy workflow, public verification, managed login, account creation, reports, and session revocation.')
+            print('Live GUI smoke passed: legacy and managed workflows, local multipage preview, tampering detection, inline batch issuance, partial batch failure, reports, and session revocation.')
         finally:
             if app:app.destroy()
             server.terminate();server.wait(timeout=10)
