@@ -10,6 +10,7 @@ from .accounts_api import authenticate, install
 from pydantic import BaseModel, ConfigDict, Field
 from .core import ID_RE, HASH_RE, load_private, sign, valid_signature, now
 from .storage import db, get_record, home_path
+from .security import BoundedJSON
 
 class Register(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -28,16 +29,18 @@ def create_app(home=None, issuer=None):
     private = load_private(home / "private.pem")
     identity.migrate(home, issuer)
     with db(home) as conn:
-        identity.audit_key(conn)
+        conn.execute("BEGIN")
+        identity.audit_head(conn)
     token_path = home / "admin.token"
     token = token_path.read_text().strip() if token_path.exists() else None
     app = FastAPI(title="DocVerify", version="0.3.0")
     install(app, home)
+    app.add_middleware(BoundedJSON)
 
     @app.middleware("http")
     async def api_response_headers(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/api/"):
+        if request.url.path.startswith(("/api/", "/verify/")):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["X-Content-Type-Options"] = "nosniff"

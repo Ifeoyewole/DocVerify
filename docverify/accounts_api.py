@@ -9,14 +9,18 @@ from typing import Literal
 from cryptography.hazmat.primitives import serialization
 from fastapi import Header, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool
 
 from . import identity
 from .core import new_id
 from .storage import db
 
 
-class Credentials(BaseModel):
+class APIInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Credentials(APIInput):
     username: str = Field(min_length=3, max_length=64)
     password: SecretStr = Field(min_length=1, max_length=128)
 
@@ -25,19 +29,19 @@ class NewAccount(Credentials):
     role: Literal["institution_admin", "issuer"] = "issuer"
 
 
-class NewInstitution(BaseModel):
+class NewInstitution(APIInput):
     name: str = Field(min_length=1, max_length=100)
 
 
-class InstitutionStatus(BaseModel):
+class InstitutionStatus(APIInput):
     status: Literal["active", "suspended"]
 
 
-class AccountStatus(BaseModel):
-    enabled: bool
+class AccountStatus(APIInput):
+    enabled: StrictBool
 
 
-class PasswordChange(BaseModel):
+class PasswordChange(APIInput):
     current: SecretStr = Field(min_length=1, max_length=128)
     replacement: SecretStr = Field(min_length=12, max_length=128)
 
@@ -91,6 +95,10 @@ def install(app, home):
     @app.get("/api/reports/audit")
     def audit_report(authorization: str | None = Header(default=None)):
         with authorized(authorization, {"superadmin", "institution_admin"}) as (conn, actor):
+            try:
+                identity.audit_head(conn)
+            except (OSError, ValueError) as exc:
+                raise HTTPException(409, "Audit integrity check failed") from exc
             where, params = audit_scope(actor)
             rows = conn.execute(f"""SELECT substr(occurred_at,1,10) AS day,event,COUNT(*) AS count
                 FROM admin_audit {where} GROUP BY day,event ORDER BY day DESC,event LIMIT 1000""", params)
@@ -222,6 +230,8 @@ def install(app, home):
             encoded = identity.password_hash(body.password.get_secret_value())
             with authorized(authorization, managers, write=True) as (conn, actor):
                 require_tenant(conn, actor, tenant)
+                if actor["role"] != "superadmin" and body.role != "issuer":
+                    raise HTTPException(403, "Only the superadmin can appoint institution administrators")
                 account_id = identity.insert_account(conn, body.username, encoded, body.role, tenant)
                 identity.audit(conn, actor["id"], tenant, account_id, "account_created")
         except ValueError as exc:
