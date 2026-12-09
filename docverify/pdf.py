@@ -35,7 +35,7 @@ def open_pdf(path):
     if not 0 < path.stat().st_size <= MAX_PDF_BYTES:
         raise ValueError("PDF must be nonempty and at most 100 MiB")
     try:
-        pdf = fitz.open(path)
+        pdf = fitz.open(stream=path.read_bytes(), filetype="pdf")
     except (RuntimeError, ValueError) as exc:
         raise ValueError("Unreadable or corrupted PDF") from exc
     with pdf:
