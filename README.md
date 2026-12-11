@@ -87,7 +87,7 @@ The API accepts a digest and reference for full verification. It stores registry
 
 ## Validation
 
-Run `python -m pytest -q` with the scanner extra to include the QR image test. Run `python scripts/smoke_gui.py` in a graphical session or use `xvfb-run -a python scripts/smoke_gui.py` on Linux. The live smoke creates a disposable instance and exercises both legacy and managed workflows. Run `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` to reproduce the concurrent synthetic registry experiment. Use `--workers 1` for serial registry requests. The benchmark creates a temporary managed instance and prepares PDFs locally before measuring registry throughput.
+Run `python -m pytest -q` with the scanner extra to include the QR image tests. The web integration suite scans a synthetic QR image through the loopback workspace and confirms the response remains status-only. Run `python scripts/smoke_gui.py` in a graphical session or use `xvfb-run -a python scripts/smoke_gui.py` on Linux. The live smoke creates a disposable instance and exercises both legacy and managed workflows. Run `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` to reproduce the concurrent synthetic registry experiment. Use `--workers 1` for serial registry requests. The benchmark creates a temporary managed instance and prepares PDFs locally before measuring registry throughput.
 
 To exercise the browser workspace and capture synthetic small-phone, phone, tablet and desktop previews, install Playwright and Chromium once, then run:
 

@@ -88,6 +88,8 @@ On 11 December 2026, the Windows/Python 3.12.10 checkout passed 57 automated tes
 
 This is automated interaction coverage, not a participant usability study or a substitute for the owner's manual browser review. The test uses synthetic data on one Windows environment; browser-engine differences, touch hardware, assistive-technology use, and real institutional workflows remain unmeasured.
 
+The web integration suite also renders the QR image embedded in a synthetic issued PDF and submits it through the loopback `/workspace/scan` route. The scanned reference resolves successfully and remains status-only (`integrity: not_checked`).
+
 Reproduce with `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` after installing the test extra. Change `--workers` to 1 for the serial registry comparison. The script reports nearest-rank p95 and maximum latency as well as median latency and throughput.
 
 ## Chapter 5 · Conclusion and future work

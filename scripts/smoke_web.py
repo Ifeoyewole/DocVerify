@@ -136,7 +136,7 @@ def main():
                 page = browser.new_page(viewport={"width":1360,"height":900}, accept_downloads=True)
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
-                page.goto(origin)
+                page.goto(origin, wait_until="domcontentloaded")
                 page.get_by_role("heading", name="Verify a digital document").wait_for()
                 check_viewports(page)
                 capture_viewports(page, "public-verify")
@@ -189,6 +189,7 @@ def main():
                     page.get_by_role("link",name="Download certificate-verified.pdf").click()
                 issued = work / "issued.pdf"
                 event.value.save_as(issued)
+                page.locator("#nav").get_by_role("button", name="QR & reference lookup").click()
                 page.get_by_role("button",name="Verify document",exact=True).click()
                 check_viewports(page, check_touch_targets=True)
                 capture_viewports(page, "verify")

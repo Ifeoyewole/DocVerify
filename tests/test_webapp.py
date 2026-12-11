@@ -73,6 +73,15 @@ def test_web_issue_verify_tamper_and_revoke(workspace):
     ref = issued.headers["X-Document-Reference"]
     assert issued.headers["content-type"] == "application/pdf"
     with fitz.open(stream=issued.content, filetype="pdf") as pdf:
+        page = pdf[-1]
+        qr_rects = [rect for item in page.get_images() for rect in page.get_image_rects(item[0])]
+        assert len(qr_rects) == 1, qr_rects
+        qr_image = page.get_pixmap(matrix=fitz.Matrix(3, 3), clip=qr_rects[0], alpha=False).tobytes("png")
+    scanned = api.post("/workspace/scan", headers=headers, content=qr_image)
+    assert scanned.status_code == 200, scanned.text
+    assert scanned.json()["document_id"] == ref
+    assert scanned.json()["integrity"] == "not_checked"
+    with fitz.open(stream=issued.content, filetype="pdf") as pdf:
         assert pdf.page_count == 1
         pdf[0].insert_text((40,100), "Changed content")
         tampered = pdf.tobytes()
