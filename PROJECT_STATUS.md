@@ -1,9 +1,9 @@
 # DocVerify — Project Status, Checkpoints & Remaining Work
 
-**Last updated:** 9 December 2026  
-**Repository:** [Ifeoyewole/DocVerify](https://github.com/Ifeoyewole/DocVerify)  
-**Project title:** Development of a Privacy-Preserving Digital Document Verification System Using QR-Based Authentication and Cryptographic Hashing  
-**Primary language:** Python  
+**Last updated:** 11 December 2026<br>
+**Repository:** [Ifeoyewole/DocVerify](https://github.com/Ifeoyewole/DocVerify)<br>
+**Project title:** Development of a Privacy-Preserving Digital Document Verification System Using QR-Based Authentication and Cryptographic Hashing<br>
+**Primary language:** Python<br>
 **Current product direction:** Responsive web application with a single Python startup entry point
 
 > This document is the project handover and source of truth for the agreed scope, completed checkpoints, current architecture direction, known limitations, and remaining work. It distinguishes code already present on the default branch from work proposed or awaiting merge. Do not treat an open pull request as merged functionality.
@@ -127,14 +127,16 @@ The single entry-point script should initialise or migrate the application safel
 
 **Important:** "One file to execute" means one startup command/entry point, not a literal single-file source-code architecture. Keep modules separated for maintainability. Python dependencies still need to be installed once. The application must never silently overwrite an existing database, signing key or user data during startup.
 
-### Privacy requirement for browser-based hashing
+### Approved local-Python processing model
 
-The browser must not upload the PDF to the backend for hashing. Use the browser File API and Web Crypto SHA-256 (or another clearly documented local hashing implementation) to calculate the digest locally. Send only the document reference and digest to the backend. If a feature requires server-side PDF manipulation, explain the privacy implications and obtain an explicit design decision before implementing it.
+The project owner approved a same-computer Python processing model for the browser workspace. The browser may send PDF bytes over loopback to the Python process bound to `127.0.0.1` for preview, QR embedding, final-file hashing and verification. The local process stages inputs and outputs temporarily and removes them after processing. The original PDF is never sent to the registry or a remote host; the registry receives only the reference, digest and required generic metadata.
+
+This approval does not permit exposing the workspace file routes through a proxy or using them as a hosted file-processing service. A future remote workflow must keep PDF bytes in the browser, compute the final digest locally, and send only the reference and digest to the registry, or receive separate explicit approval.
 
 ### Local versus hosted use
 
-- Local mode: Python server and browser run on the same computer; document bytes remain on that computer.
-- Hosted mode: registry and web app run on a remote host; the browser still computes the PDF digest locally. Only the digest and required metadata are sent.
+- Local mode: Python server and browser run on the same computer; the browser sends document bytes only to that loopback Python process, which removes temporary files after processing.
+- Hosted mode: registry and web app run on a remote host; a future hosted workflow must hash the PDF in the browser and send only the digest and required metadata.
 - Hosted deployment requires HTTPS, secure secret/key management, backups, rate limiting, origin/CSRF protections as applicable, and operational monitoring.
 - Do not expose a local development server to the public internet as a production deployment.
 
@@ -194,7 +196,9 @@ The following items have been implemented in the project's development history a
 
 ### Checkpoint 5 — Web application transition
 
-The web-first direction and a single Python launcher were agreed. A web-app implementation was proposed in PR #6 in the preceding development conversation. **Do not assume PR #6 is merged.** At the time this status document was prepared, the default-branch README still described the Tkinter workflow. Check the PR and branch before merging or continuing. Bring the web-app changes into this document and README once verified.
+The web-first direction and a single Python launcher were agreed. PR #6 adds the browser workspace and `run.py`. As checked on 11 December 2026, PR #6 is open and unmerged. Its latest observed PR-head CI run (#28, commit `4bbad976`) passed the four Ubuntu/Windows × Python 3.10/3.12 jobs; the Chromium browser smoke ran on Ubuntu/Python 3.12. Do not treat the feature as released on `main` until the PR is merged.
+
+The current local checkout is `feat/unified-web-workspace` at merge commit `7286854`, with uncommitted responsive navigation, smoke coverage, and documentation updates. Those local edits are newer than the PR head and have not been pushed or checked by GitHub Actions. The local Windows/Python 3.12.10 run passed 57 tests and the live Chromium smoke, including page-fit checks at 320, 375, 768 and 1360 pixels and sidebar interactions at phone, tablet and desktop widths. Captures were visually reviewed locally. A user-led, interactive browser review remains open.
 
 ---
 
@@ -204,11 +208,13 @@ The web-first direction and a single Python launcher were agreed. A web-app impl
 - Default branch: `main`
 - Visibility: public
 - Python is the primary implementation language.
-- Existing README on `main` documents the desktop/CLI workflows and existing account, institution and PDF capabilities.
-- The web-first pivot and `python run.py` startup are the agreed target.
-- PR #6 was reported as the web application transition, but its merge state must be checked live.
-- Do not state that the web UI, single-file launcher, browser-based hashing, or end-to-end browser workflows are complete until source code and tests on the target branch prove it.
-- The earlier desktop/CLI test counts are historical results, not a substitute for a fresh test run after the web conversion.
+- Local `main` and `origin/main` point to `80d9c8c`; the active checkout is `feat/unified-web-workspace` and includes the web app and `run.py`.
+- PR #6 targets `main`, is open and unmerged, and carries the feature branch. Its observed CI run #28 succeeded on Ubuntu and Windows with Python 3.10 and 3.12.
+- The current local uncommitted UI changes and their passing local checks are not yet part of that PR or its CI result.
+- Browser document bytes go only to the same-computer loopback Python workspace for processing; the registry receives hashes and required metadata. Do not describe this as remote-hosted or browser-local hashing.
+- Local test command: `C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe -m pytest -q -p no:cacheprovider --basetemp=tests\\.tmp-pytest` (57 passed on 11 December 2026). The default pytest temp/cache locations are blocked in this managed environment, so the temp directory was kept inside the checkout.
+- Local browser command: `C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe scripts\\smoke_web.py` (passed on 11 December 2026). It exercised the launcher, sign-in, dashboard, preview, issuance, verification, tamper rejection, revocation, public lookup, responsive fit, and collapsible navigation. It generated local `web-preview-*.png` captures; these are ignored by Git.
+- The full feature is not released on `main`. A user-led review of the screens and current changes on the target branch remain outstanding.
 
 Useful repository links:
 - [Repository](https://github.com/Ifeoyewole/DocVerify)
@@ -236,7 +242,7 @@ Useful repository links:
 3. Institution administrator and issuer dashboards.
 4. PDF issue screen with preview, type selection, QR placement and output download.
 5. Batch PDF issuance with progress and per-file status.
-6. Full PDF verification using browser-local hashing.
+6. Full PDF verification using the approved same-computer Python hashing workflow.
 7. QR scan/image upload and public reference lookup.
 8. Document registry, filters, status and revocation.
 9. Audit/report screens and CSV/PDF export.
@@ -244,9 +250,9 @@ Useful repository links:
 
 ### Priority 2 — Verify the cryptographic trust flow
 
-1. Ensure the browser hashes the exact final PDF bytes.
+1. Ensure the local Python workspace hashes the exact final PDF bytes.
 2. Ensure the QR is embedded before the final digest is calculated.
-3. Ensure the server never receives the original PDF for normal issuance or verification.
+3. Ensure the registry and any remote server never receive the original PDF; the approved local workspace may process it over loopback.
 4. Verify Ed25519 signatures against independently trusted issuer keys.
 5. Ensure issuer keys are not trusted merely because the server returned them.
 6. Test key rotation and old-record verification.
@@ -303,19 +309,19 @@ Useful repository links:
 
 DocVerify is ready for final demonstration when all of the following are true:
 
-- [ ] A fresh clone can be installed using the documented Python instructions.
-- [ ] One command, `python run.py`, starts the local web application.
-- [ ] The UI is responsive and role-aware.
-- [ ] An authorised issuer can issue one PDF and a batch of PDFs.
-- [ ] The QR reference resolves to the correct public verification page.
-- [ ] The PDF digest is calculated locally and the original PDF is not sent to the registry.
-- [ ] The registry record is signed and the client verifies it against a trusted public key.
-- [ ] The original digital PDF verifies as authentic.
-- [ ] A modified PDF fails full-file integrity verification.
-- [ ] A revoked document is clearly reported as revoked.
-- [ ] Cross-institution access is denied.
-- [ ] Audit and backup workflows work and their limitations are documented.
-- [ ] Automated tests pass on supported operating systems.
+- [x] A fresh clone can install the documented Python dependencies in CI.
+- [x] One command, `python run.py`, starts the local web application (live browser smoke).
+- [x] The UI is responsive at tested phone, tablet and desktop widths; role-specific authorization is covered by the automated suite.
+- [x] An authorised issuer can issue one PDF and a batch of PDFs.
+- [x] The QR reference resolves to the correct public verification page.
+- [x] The PDF digest is calculated by local Python processing and the original PDF is not sent to the registry.
+- [x] The registry record is signed and the client verifies it against a trusted public key.
+- [x] The original digital PDF verifies as authentic.
+- [x] A modified PDF fails full-file integrity verification.
+- [x] A revoked document is clearly reported as revoked.
+- [x] Cross-institution access is denied.
+- [x] Audit and backup workflows work and their limitations are documented.
+- [x] Automated tests passed locally on Windows/Python 3.12.10; PR-head CI passed Ubuntu/Windows with Python 3.10/3.12.
 - [ ] A manual browser test is completed on Windows.
 - [ ] Documentation, screenshots and demo instructions match the actual main branch.
 
@@ -348,7 +354,7 @@ First inspect the current main branch, all open pull requests, and the web-app t
 
 Continue the existing DocVerify project. The agreed product direction is a responsive web application with a single Python startup command: python run.py. Python remains the backend and document-processing language; HTML/CSS/JavaScript are used for the browser UI.
 
-Preserve all working account, institution, cryptographic, PDF issuance, verification, revocation, reporting and audit features. Keep PDF hashing local in the browser and never upload the original PDF to the registry for ordinary issuance or verification.
+Preserve all working account, institution, cryptographic, PDF issuance, verification, revocation, reporting and audit features. Use the owner-approved same-computer Python processing model for local preview, issuance and verification. Never send the original PDF to the registry or a remote host. For any future hosted browser workflow, compute the final digest in the browser and send only the reference and digest.
 
 Complete the web conversion, update README.md and PROJECT_STATUS.md, add end-to-end and privacy regression tests, run the actual test suite and report exact results. Do not mark unmerged PR work as complete. Do not introduce an EXE installer, AI, blockchain or paid services.
 ```
@@ -361,7 +367,7 @@ Complete the web conversion, update README.md and PROJECT_STATUS.md, add end-to-
 - Ed25519 proves that a record was signed by the holder of a trusted private key; key custody and independent public-key trust remain essential.
 - A copied QR can still resolve to an authentic registry entry. Only hashing the submitted PDF detects that its bytes differ from the registered PDF.
 - If an attacker can alter the registry database and signing keys or restore an old database snapshot, additional external checkpoints or independently protected backups may be required.
-- Browser-local hashing protects document contents from being uploaded to the registry, but it does not protect against malware or a compromised user's device.
+- Local loopback processing keeps document contents off the registry and remote network, but it does not protect against malware, a compromised user's device, or other software running under the same operating-system account.
 - A public deployment needs HTTPS and production-grade key/secret management.
 - Performance numbers must be labelled with their test environment and workload; local synthetic results are not production guarantees.
 

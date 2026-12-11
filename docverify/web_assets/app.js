@@ -2,10 +2,19 @@
 const $ = id => document.getElementById(id);
 const localToken = document.querySelector('meta[name="docverify-local"]').content;
 const state = {token:null, account:null, page:"verify", busy:false, urls:new Set()};
+const app = document.querySelector(".app");
+const navToggle = $("nav-toggle");
+const compactNav = window.matchMedia("(max-width: 900px)");
 const titles={overview:"Overview",issue:"Issue documents",documents:"Registry",institutions:"Institutions & accounts",reports:"Reports",password:"Change password",verify:"Verify document",lookup:"QR & reference lookup",login:"Sign in"};
 const icons={overview:"▦",issue:"+",documents:"▤",institutions:"◇",reports:"▥",password:"⚿",verify:"✓",lookup:"▧",login:"→"};
 const types=["Academic certificate","Admission letter","Transcript","Employment letter","Other document"];
 const placements=[["append","Separate verification page (recommended)"],["top-left","Final page · top left"],["top-right","Final page · top right"],["bottom-left","Final page · bottom left"],["bottom-right","Final page · bottom right"]];
+function syncNavToggle(){const expanded=compactNav.matches?app.classList.contains("sidebar-expanded"):!app.classList.contains("sidebar-collapsed");navToggle.setAttribute("aria-expanded",String(expanded));navToggle.setAttribute("aria-label",expanded?"Collapse navigation":"Expand navigation");}
+function resetSidebar(){app.classList.remove("sidebar-expanded","sidebar-collapsed");syncNavToggle();}
+navToggle.onclick=()=>{app.classList.toggle(compactNav.matches?"sidebar-expanded":"sidebar-collapsed");syncNavToggle();};
+compactNav.addEventListener("change",resetSidebar);
+app.addEventListener("click",e=>{if(compactNav.matches&&app.classList.contains("sidebar-expanded")&&!e.target.closest(".sidebar")){app.classList.remove("sidebar-expanded");syncNavToggle();}});
+resetSidebar();
 function node(tag, text, cls) {const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function add(parent,...items){parent.append(...items);return parent;}
 function button(text,fn,cls="secondary"){const b=node("button",text,"button "+cls);b.type="button";b.addEventListener("click",fn);return b;}
@@ -32,7 +41,7 @@ function clearURLs(){for(const url of state.urls)URL.revokeObjectURL(url);state.
 function objectURL(blob){const url=URL.createObjectURL(blob);state.urls.add(url);return url;}
 function download(blob,name){const a=node("a","Download "+name,"button secondary");a.href=objectURL(blob);a.download=name;return a;}
 function authorizedPages(){const role=state.account?.role,p=[];if(["institution_admin","issuer"].includes(role))p.push("overview","issue","documents");if(["superadmin","institution_admin"].includes(role))p.push("institutions","reports");if(role)p.push("password");return p.concat(["verify","lookup"]);}
-function nav(){const nav=$("nav");nav.replaceChildren();for(const key of authorizedPages()){const b=node("button",undefined,"nav-item"+(state.page===key?" active":""));b.type="button";const icon=node("span",icons[key]);icon.setAttribute("aria-hidden","true");add(b,icon,node("div",titles[key]));if(key===state.page)b.setAttribute("aria-current","page");b.onclick=()=>{if(!state.busy)show(key);};nav.append(b);}
+function nav(){const nav=$("nav");nav.replaceChildren();for(const key of authorizedPages()){const b=node("button",undefined,"nav-item"+(state.page===key?" active":""));b.type="button";b.setAttribute("aria-label",titles[key]);b.title=titles[key];const icon=node("span",icons[key]);icon.setAttribute("aria-hidden","true");add(b,icon,node("div",titles[key]));if(key===state.page)b.setAttribute("aria-current","page");b.onclick=()=>{if(!state.busy){show(key);if(compactNav.matches){app.classList.remove("sidebar-expanded");syncNavToggle();}}};nav.append(b);}
  $("workspace-label").textContent=state.account?.issuer|| (state.account?"Platform administration":"Public verifier");
  $("session-button").textContent=state.token?"Sign out":"Sign in";$("breadcrumb").textContent=titles[state.page];}
 function show(page){if(!authorizedPages().includes(page)&&page!=="login")page="verify";clearURLs();state.page=page;setNotice();nav();$("page").replaceChildren();({overview,issue,documents,institutions,reports,password,verify,lookup,login}[page])();}

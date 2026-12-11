@@ -24,7 +24,9 @@ The workspace is **loopback-only**: the browser passes file bytes to a Python pr
 
 The local browser trusts the protected same-machine instance keys, not keys from an arbitrary HTTP response. Login tokens are kept in browser memory only; reload requires sign-in again. An unconfirmed registration produces no authenticated download and must be reconciled by reference before retrying. A local operating-system compromise or an operator with access to the instance remains outside the privacy boundary.
 
-## Original desktop and CLI setup
+## Legacy desktop and CLI workflows (optional)
+
+The Tkinter desktop application remains available for compatibility; the browser workspace is the primary user interface.
 
 Python 3.10 or newer is required. In a virtual environment:
 
@@ -40,7 +42,7 @@ Initialize only for a new instance. Bootstrap prompts for a password twice, crea
 
 ## Account and institution workflows
 
-On the desktop, enter the server URL, trusted key file or directory, username, and password. Use **Public verifier** for lookup and full-file verification without an account.
+In the legacy desktop app, enter the server URL, trusted key file or directory, username, and password. Use **Public verifier** for lookup and full-file verification without an account.
 
 - The **superadmin** registers pending institutions, approves or suspends them, assigns institution administrators, and runs reports. Platform administration cannot issue, list, or revoke institution records.
 - An **institution administrator** can manage issuer accounts, issue and revoke records, and view reports in their institution.
@@ -86,6 +88,16 @@ The API accepts a digest and reference for full verification. It stores registry
 ## Validation
 
 Run `python -m pytest -q` with the scanner extra to include the QR image test. Run `python scripts/smoke_gui.py` in a graphical session or use `xvfb-run -a python scripts/smoke_gui.py` on Linux. The live smoke creates a disposable instance and exercises both legacy and managed workflows. Run `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` to reproduce the concurrent synthetic registry experiment. Use `--workers 1` for serial registry requests. The benchmark creates a temporary managed instance and prepares PDFs locally before measuring registry throughput.
+
+To exercise the browser workspace and capture synthetic small-phone, phone, tablet and desktop previews, install Playwright and Chromium once, then run:
+
+```bash
+python -m pip install "playwright>=1.49,<2"
+python -m playwright install chromium
+python scripts/smoke_web.py
+```
+
+The browser smoke starts a disposable local instance and uses a synthetic PDF; it does not use real documents or the configured instance. It checks overflow and touch target sizing, exercises the expanding tablet/phone sidebar and collapsing desktop sidebar, and saves dashboard, issue, verification and registry screenshots at those sizes as `web-preview-*.png`. It also saves expanded phone/tablet and collapsed desktop navigation screenshots, plus the issuance preview as `web-preview.png`, in the repository root.
 
 
 ## Local document processing options

@@ -41,4 +41,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: docverify-web-preview
-          path: web-preview.png
+          path: web-preview*.png

@@ -16,6 +16,84 @@ from docverify.identity import LEGACY, bootstrap
 from docverify.storage import initialize
 
 PASSWORD = "synthetic browser passphrase"
+VIEWPORTS = (
+    {"width": 320, "height": 700},
+    {"width": 375, "height": 812},
+    {"width": 768, "height": 1024},
+    {"width": 1360, "height": 900},
+)
+VIEWPORT_NAMES = ("small-phone", "phone", "tablet", "desktop")
+
+
+def check_viewports(page, *, check_touch_targets=False):
+    """Check page-level fit and mobile navigation targets at phone/tablet/desktop sizes."""
+    for viewport in VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.wait_for_timeout(50)
+        measurements = page.evaluate("""() => ({
+            viewport: document.documentElement.clientWidth,
+            document: document.documentElement.scrollWidth,
+            body: document.body.scrollWidth,
+            main: Math.round(document.querySelector('main').getBoundingClientRect().width),
+            navButtons: [...document.querySelectorAll('.nav-item')].map(button =>
+                Math.round(button.getBoundingClientRect().height)),
+            navIcons: [...document.querySelectorAll('.nav-item span')].map(icon =>
+                getComputedStyle(icon).display),
+            tableScrollers: [...document.querySelectorAll('.table-wrap')].map(el =>
+                ({client: el.clientWidth, scroll: el.scrollWidth}))
+        })""")
+        assert measurements["document"] <= measurements["viewport"], (viewport, measurements)
+        assert measurements["body"] <= measurements["viewport"], (viewport, measurements)
+        assert measurements["main"] <= measurements["viewport"], (viewport, measurements)
+        if check_touch_targets and viewport["width"] <= 600:
+            assert measurements["navButtons"], "Signed-in navigation should be present on phone"
+            assert len(measurements["navButtons"]) >= 8, measurements
+            assert min(measurements["navButtons"]) >= 44, measurements
+            assert measurements["navIcons"] and all(x != "none" for x in measurements["navIcons"]), measurements
+            assert all(x["scroll"] > x["client"] for x in measurements["tableScrollers"]), measurements
+
+
+def check_sidebar_toggle(page, width):
+    """Exercise the compact overlay on touch/tablet widths and rail on desktop."""
+    toggle = page.locator("#nav-toggle")
+    sidebar = page.locator(".sidebar")
+    page.set_viewport_size({"width": width, "height": 900})
+    page.wait_for_timeout(50)
+    compact = width <= 900
+    assert toggle.get_attribute("aria-expanded") == ("false" if compact else "true")
+    if compact:
+        assert sidebar.evaluate("el => getComputedStyle(el).position") == "fixed"
+        toggle.click()
+        page.wait_for_timeout(220)
+        assert toggle.get_attribute("aria-expanded") == "true"
+        assert page.locator(".app").evaluate("el => el.classList.contains('sidebar-expanded')")
+        assert sidebar.bounding_box()["width"] >= min(240, width * .8)
+        page.screenshot(path=f"web-preview-navigation-expanded-{width}.png", full_page=True)
+        page.locator(".app").click(position={"x": width - 10, "y": 100})
+        assert toggle.get_attribute("aria-expanded") == "false"
+        toggle.click()
+        page.wait_for_timeout(220)
+        page.locator("#nav .nav-item").first.click()
+        assert toggle.get_attribute("aria-expanded") == "false"
+    else:
+        before = sidebar.bounding_box()["width"]
+        toggle.click()
+        page.wait_for_timeout(220)
+        after = sidebar.bounding_box()["width"]
+        assert toggle.get_attribute("aria-expanded") == "false"
+        assert page.locator(".app").evaluate("el => el.classList.contains('sidebar-collapsed')")
+        assert after < before, (before, after)
+        page.screenshot(path="web-preview-navigation-collapsed-desktop.png", full_page=True)
+        toggle.click()
+        page.wait_for_timeout(220)
+        assert not page.locator(".app").evaluate("el => el.classList.contains('sidebar-collapsed')")
+
+
+def capture_viewports(page, screen):
+    """Save screenshots for manual visual review at each target size."""
+    for name, viewport in zip(VIEWPORT_NAMES, VIEWPORTS):
+        page.set_viewport_size(viewport)
+        page.screenshot(path=f"web-preview-{screen}-{name}.png", full_page=True)
 
 
 def main():
@@ -60,13 +138,23 @@ def main():
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
                 page.goto(origin)
                 page.get_by_role("heading", name="Verify a digital document").wait_for()
+                check_viewports(page)
                 page.locator("#session-button").click()
                 page.locator("#username").fill("college-admin")
                 page.locator("#secret").fill(PASSWORD)
                 page.locator("#main").get_by_role("button",name="Sign in",exact=True).click()
                 page.get_by_role("heading",name="Document overview").wait_for()
                 page.get_by_text("No records yet",exact=True).wait_for()
+                check_viewports(page, check_touch_targets=True)
+                capture_viewports(page, "dashboard")
+                check_sidebar_toggle(page, 375)
+                check_sidebar_toggle(page, 768)
+                check_sidebar_toggle(page, 1360)
+                page.set_viewport_size({"width": 1360, "height": 900})
                 page.get_by_role("button",name="Issue documents").click()
+                check_viewports(page, check_touch_targets=True)
+                capture_viewports(page, "issue")
+                page.set_viewport_size({"width": 1360, "height": 900})
                 page.locator("#issue-files").set_input_files(source)
                 page.get_by_role("button",name="Preview first PDF").click()
                 page.get_by_text("Page 1 of 1",exact=False).wait_for()
@@ -80,6 +168,9 @@ def main():
                 issued = work / "issued.pdf"
                 event.value.save_as(issued)
                 page.get_by_role("button",name="Verify document",exact=True).click()
+                check_viewports(page, check_touch_targets=True)
+                capture_viewports(page, "verify")
+                page.set_viewport_size({"width": 1360, "height": 900})
                 page.locator("#verify-file").set_input_files(issued)
                 page.get_by_role("button",name="Verify file integrity").click()
                 page.get_by_text("AUTHENTIC",exact=True).wait_for()
@@ -91,6 +182,9 @@ def main():
                 page.get_by_text("HASH MISMATCH",exact=True).wait_for()
                 page.get_by_role("button",name="Registry",exact=True).click()
                 page.get_by_role("button",name="Revoke",exact=True).wait_for()
+                check_viewports(page, check_touch_targets=True)
+                capture_viewports(page, "registry")
+                page.set_viewport_size({"width": 1360, "height": 900})
                 page.on("dialog", lambda dialog: dialog.accept())
                 page.get_by_role("button",name="Revoke",exact=True).click()
                 page.get_by_text("revoked",exact=True).wait_for()
