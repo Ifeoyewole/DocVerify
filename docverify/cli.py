@@ -3,6 +3,7 @@ from getpass import getpass
 import os
 import json
 import sys
+from urllib.parse import urlsplit
 from pathlib import Path
 import httpx
 from .core import sha256_file, trusted_signature
@@ -14,7 +15,8 @@ def request(base, method, route, body=None, token=None):
     # Reject unencrypted remote connections, including accidental token disclosure.
     verification_url(base, "0" * 32)
     headers = {"Authorization": "Bearer " + token} if token else {}
-    with httpx.Client(timeout=20, follow_redirects=False) as client:
+    with httpx.Client(timeout=20, follow_redirects=False,
+                      trust_env=urlsplit(base).hostname not in {'127.0.0.1', 'localhost', '::1'}) as client:
         res = client.request(method, base.rstrip("/") + route, json=body, headers=headers)
         res.raise_for_status()
         return None if res.status_code == 204 else res.json()
