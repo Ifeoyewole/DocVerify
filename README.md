@@ -97,7 +97,7 @@ python -m playwright install chromium
 python scripts/smoke_web.py
 ```
 
-The browser smoke starts a disposable local instance and uses a synthetic PDF; it does not use real documents or the configured instance. It checks overflow and touch target sizing, exercises the expanding tablet/phone sidebar and collapsing desktop sidebar, and saves dashboard, issue, verification and registry screenshots at those sizes as `web-preview-*.png`. It also saves expanded phone/tablet and collapsed desktop navigation screenshots, plus the issuance preview as `web-preview.png`, in the repository root.
+The browser smoke starts a disposable local instance and uses a synthetic PDF; it does not use real documents or the configured instance. It checks overflow and touch target sizing across public verification, sign-in, dashboard, institution management, issue, verification, lookup, reports, password and registry screens. It exercises the expanding tablet/phone sidebar, outside-click and page-selection dismissal, and collapsing desktop sidebar. It saves each screen at those sizes as `web-preview-*.png`, plus expanded phone/tablet and collapsed desktop navigation captures and the issuance preview `web-preview.png`, in the repository root.
 
 
 ## Local document processing options

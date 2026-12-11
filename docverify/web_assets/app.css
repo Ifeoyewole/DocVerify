@@ -93,3 +93,4 @@
   .app.sidebar-expanded .sidebar{width:min(252px,85vw);padding:14px}
   main{padding:18px 12px}
 }
+.card>.button{margin-top:16px}
