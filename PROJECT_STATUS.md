@@ -1,6 +1,6 @@
 # DocVerify — Project Status, Checkpoints & Remaining Work
 
-**Last updated:** 11 December 2026<br>
+**Last updated:** 13 December 2026<br>
 **Repository:** [Ifeoyewole/DocVerify](https://github.com/Ifeoyewole/DocVerify)<br>
 **Project title:** Development of a Privacy-Preserving Digital Document Verification System Using QR-Based Authentication and Cryptographic Hashing<br>
 **Primary language:** Python<br>
@@ -198,7 +198,7 @@ The following items have been implemented in the project's development history a
 
 The web-first direction and a single Python launcher were agreed. PR #6 adds the browser workspace and `run.py`. As checked on 11 December 2026, PR #6 is open and unmerged. Its latest observed PR-head CI run (#28, commit `4bbad976`) passed the four Ubuntu/Windows × Python 3.10/3.12 jobs; the Chromium browser smoke ran on Ubuntu/Python 3.12. Do not treat the feature as released on `main` until the PR is merged.
 
-The current local checkout is `feat/unified-web-workspace` at `3a84c78` on top of merge commit `7286854`, with an uncommitted QR-image integration regression and smoke startup adjustment. These local edits are newer than the PR head and have not been pushed or checked by GitHub Actions. The local Windows/Python 3.12.10 suite passed 57 tests and the live Chromium smoke passed. The smoke checks page fit, navigation targets, and scrollable tables across public verification, login, dashboard, institution management, issue, verify, lookup, reports, password, and registry screens at 320, 375, 768, and 1360 pixels. It also exercises phone/tablet expansion, outside-click and page-selection dismissal, and desktop collapse. Captures were visually reviewed locally. The integration suite scans a synthetic QR image through the workspace and confirms that lookup reports `integrity: not_checked`. A user-led, interactive browser review remains open.
+The current local checkout is `feat/unified-web-workspace` at `510adec`, on top of the web UI and responsive smoke checkpoints. Its three web checkpoints, including the QR-image integration regression and smoke startup adjustment, have been published to PR #6; remote head is `3240dec4`. The local Windows/Python 3.12.10 suite passed 57 tests and the live Chromium smoke passed. The smoke checks page fit, navigation targets, and scrollable tables across public verification, login, dashboard, institution management, issue, verify, lookup, reports, password, and registry screens at 320, 375, 768, and 1360 pixels. It also exercises phone/tablet expansion, outside-click and page-selection dismissal, and desktop collapse. Captures were visually reviewed locally. The integration suite scans a synthetic QR image through the workspace and confirms that lookup reports `integrity: not_checked`. A user-led, interactive browser review remains open.
 
 ---
 
@@ -208,13 +208,13 @@ The current local checkout is `feat/unified-web-workspace` at `3a84c78` on top o
 - Default branch: `main`
 - Visibility: public
 - Python is the primary implementation language.
-- Local `main` and `origin/main` point to `80d9c8c`; the active checkout is `feat/unified-web-workspace` and includes the web app and `run.py`.
-- PR #6 targets `main`, is open and unmerged, and carries the feature branch. Its observed CI run #28 succeeded on Ubuntu and Windows with Python 3.10 and 3.12.
-- The current local uncommitted UI changes and their passing local checks are not yet part of that PR or its CI result.
+- Local `main` and `origin/main` point to `80d9c8c`; the active checkout is `feat/unified-web-workspace` at `510adec`. The remote PR branch head is `3240dec4` (GitHub-created equivalent commits; the local remote-tracking ref is stale).
+- PR #6 targets `main`, is open and unmerged, and carries the feature branch. Its latest observed CI run #30 succeeded on Ubuntu and Windows with Python 3.10 and 3.12.
+- The local and PR-head feature changes match; CI run #30 passed for the remote PR head.
 - Browser document bytes go only to the same-computer loopback Python workspace for processing; the registry receives hashes and required metadata. Do not describe this as remote-hosted or browser-local hashing.
 - Local test command: `C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe -m pytest -q -p no:cacheprovider --basetemp=tests\\.tmp-pytest` (57 passed on 11 December 2026). The default pytest temp/cache locations are blocked in this managed environment, so the temp directory was kept inside the checkout. One upstream Starlette/httpx deprecation warning remains.
 - Local browser command: `C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe scripts\\smoke_web.py` (passed on 11 December 2026). It exercised the launcher, sign-in, public verification and lookup, dashboard, institution/account management, reports, password, preview, issuance, verification, tamper rejection, revocation, responsive fit, scrollable tables, and collapsible navigation. It generated local `web-preview-*.png` captures; these are ignored by Git.
-- The full feature is not released on `main`. A user-led review of the screens and current changes on the target branch remain outstanding.
+- The full feature is not released on `main`. A user-led interactive browser review of the screens on phone, tablet, and desktop remains outstanding; automated responsive checks and screenshot review passed.
 
 Useful repository links:
 - [Repository](https://github.com/Ifeoyewole/DocVerify)
