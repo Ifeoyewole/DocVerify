@@ -82,6 +82,14 @@ Each configuration prepared 50 PDFs serially, then ran 50 register → lookup �
 
 For the 25-page workload, eight workers produced lower measured throughput and longer registration tail latency. Registration acquires a SQLite write lock, but this experiment does not isolate time spent in SQLite from the in-process request scheduler. Small text-only fixtures (892 and 11,202 bytes), a single process, and the absence of network and TLS overhead limit the applicability to production capacity.
 
+### Browser workspace validation
+
+On 11 December 2026, the Windows/Python 3.12.10 checkout passed 57 automated tests and the live Playwright Chromium smoke using disposable data and a synthetic certificate. The smoke started the application through `run.py` and exercised sign-in, public verification and lookup, dashboard, institution/account administration, reports, password screen, PDF preview and issuance, authentic verification, tamper rejection, revocation, and post-revocation verification. It checked page overflow, 44-pixel navigation targets, readable scrollable tables, and collapsible navigation at phone (320/375 px), tablet (768 px), and desktop (1360 px) widths. Screenshots are local test artifacts ignored by Git.
+
+This is automated interaction coverage, not a participant usability study or a substitute for the owner's manual browser review. The test uses synthetic data on one Windows environment; browser-engine differences, touch hardware, assistive-technology use, and real institutional workflows remain unmeasured.
+
+The web integration suite also renders the QR image embedded in a synthetic issued PDF and submits it through the loopback `/workspace/scan` route. The scanned reference resolves successfully and remains status-only (`integrity: not_checked`).
+
 Reproduce with `python scripts/benchmark.py --iterations 50 --pages 25 --workers 8` after installing the test extra. Change `--workers` to 1 for the serial registry comparison. The script reports nearest-rank p95 and maximum latency as well as median latency and throughput.
 
 ## Chapter 5 · Conclusion and future work
@@ -90,7 +98,7 @@ The prototype demonstrates local file processing, institution-scoped registry ma
 
 ### Defense demonstration
 
-1. Use a synthetic certificate and issue it through the desktop application.
+1. Start the browser workspace with `python run.py`, sign in with a synthetic institution account and issue a test certificate.
 2. Scan the QR image and explain the returned status and the local integrity check.
 3. Verify the issued PDF with an independently provisioned key, then resave a copy and compare its result.
 4. Revoke the original reference through the correct institution and demonstrate the revised verification result.

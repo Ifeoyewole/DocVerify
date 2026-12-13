@@ -9,3 +9,4 @@ __pycache__/
 *.egg-info/
 audit.key
 signing-keys/
+web-preview*.png

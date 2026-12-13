@@ -16,6 +16,10 @@ scanner = ["opencv-python-headless>=4.10,<5"]
 [project.scripts]
 docverify = "docverify.cli:main"
 docverify-gui = "docverify.gui:main"
+docverify-web = "docverify.webapp:main"
 
 [tool.setuptools.packages.find]
 include = ["docverify*"]
+
+[tool.setuptools.package-data]
+docverify = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js"]
